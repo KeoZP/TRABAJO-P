@@ -33,65 +33,48 @@ namespace TRABAJO_P
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "TrabajoP");
         private static readonly string archivoDatos = Path.Combine(carpetaDatos, "expedientes.txt");
-        private static readonly string archivoDatosJsonAnterior = Path.Combine(carpetaDatos, "expedientes.json");
         static FrmGestionExpedientes()
         {
             CargarExpedientes();
         }
         private static void CargarExpedientes()
         {
-            try
+            if (!File.Exists(archivoDatos))
             {
-                if (File.Exists(archivoDatos))
-                {
-                    var lineas = File.ReadAllLines(archivoDatos, Encoding.UTF8);
-                    cantidad = Math.Min(Math.Max(lineas.Length - 1, 0), codigo.Length);
-                    for (int i = 0; i < cantidad; i++)
-                    {
-                        var campos = ParsearLinea(lineas[i + 1]);
-                        if (campos.Length != 7)
-                            throw new FormatException($"La línea {i + 2} no contiene los 7 campos esperados.");
+                return;
+            }
 
-                        codigo[i] = campos[0];
-                        remitente[i] = campos[1];
-                        asunto[i] = campos[2];
-                        tipodedocumento[i] = campos[3];
-                        numerodeldocumento[i] = campos[4];
-                        fechas[i] = campos[5];
-                        estados[i] = campos[6];
-                    }
+            var lineas = File.ReadAllLines(archivoDatos, Encoding.UTF8);
+            var registros = new List<string[]>();
+            for (int i = 1; i < lineas.Length && registros.Count < codigo.Length; i++)
+            {
+                if (string.IsNullOrWhiteSpace(lineas[i]))
+                {
+                    continue;
+                }
+
+                var campos = ParsearLinea(lineas[i]);
+                if (campos.Length != 7)
+                {
+                    MessageBox.Show($"La línea {i + 1} no contiene los 7 campos esperados.",
+                        "Error de lectura", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return;
                 }
-                if (File.Exists(archivoDatosJsonAnterior))
-                    CargarJsonAnterior();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("No se pudieron cargar los expedientes: " + ex.Message,
-                    "Error de lectura", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-        }
-        private static void CargarJsonAnterior()
-        {
-            using var documento = System.Text.Json.JsonDocument.Parse(File.ReadAllText(archivoDatosJsonAnterior));
-            var raiz = documento.RootElement;
-            string[] LeerCampo(string nombre) => raiz.TryGetProperty(nombre, out var valor)
-                ? valor.EnumerateArray().Select(elemento => elemento.GetString() ?? "").ToArray()
-                : Array.Empty<string>();
 
-            var codigos = LeerCampo("Codigo");
-            cantidad = Math.Min(codigos.Length, codigo.Length);
-            Array.Copy(codigos, codigo, cantidad);
-            Copiar(LeerCampo("Remitente"), remitente);
-            Copiar(LeerCampo("Asunto"), asunto);
-            Copiar(LeerCampo("TipoDocumento"), tipodedocumento);
-            Copiar(LeerCampo("NumeroDocumento"), numerodeldocumento);
-            Copiar(LeerCampo("Fecha"), fechas);
-            Copiar(LeerCampo("Estado"), estados);
-        }
-        private static void Copiar(string[] origen, string[] destino)
-        {
-            Array.Copy(origen, destino, Math.Min(origen.Length, destino.Length));
+                registros.Add(campos);
+            }
+
+            for (int i = 0; i < registros.Count; i++)
+            {
+                codigo[i] = registros[i][0];
+                remitente[i] = registros[i][1];
+                asunto[i] = registros[i][2];
+                tipodedocumento[i] = registros[i][3];
+                numerodeldocumento[i] = registros[i][4];
+                fechas[i] = registros[i][5];
+                estados[i] = registros[i][6];
+            }
+            cantidad = registros.Count;
         }
         public static void GuardarExpedientes()
         {
@@ -168,17 +151,7 @@ namespace TRABAJO_P
                 fechas[cantidad] = DateTime.Now.ToString("dd/MM/yyyy");
                 estados[cantidad] = "Registrado";
                 cantidad++;
-                try
-                {
-                    GuardarExpedientes();
-                }
-                catch (Exception ex)
-                {
-                    cantidad--;
-                    MessageBox.Show("No se pudo guardar el expediente: " + ex.Message,
-                        "Error al guardar", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    return;
-                }
+                GuardarExpedientes();
                 txasalida.Rows.Add(txtcodigo.Text,
                               txtremitente.Text,
                               txtasunto.Text,

@@ -92,15 +92,7 @@ namespace TRABAJO_P
                     }
                 }
             }
-            try
-            {
-                FrmGestionExpedientes.GuardarExpedientes();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("No se pudo guardar el orden de los expedientes: " + ex.Message,
-                    "Error al guardar", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+            FrmGestionExpedientes.GuardarExpedientes();
             txasalida.Rows.Clear();
             for (int i = 0; i < FrmGestionExpedientes.cantidad; i++)
             {
